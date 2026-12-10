@@ -91,7 +91,7 @@ export function DashboardPage() {
             >
               <p className="text-sm font-semibold text-ink">Sample workspace</p>
               <p className="mt-1.5 text-xs leading-5 text-muted">
-                This preview uses sample data. No live employee or attendance records are connected.
+                This workspace uses the connected employee-management API and starts with seeded records you can edit.
               </p>
               <button
                 type="button"

@@ -1,5 +1,6 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
-import { MOCK_NOTIFICATIONS, type AppNotification } from "../api/mock/notifications";
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { getNotifications, markAllNotificationsAsRead, markNotificationAsRead, resetNotifications as resetNotificationsApi, type AppNotification } from "../api/notifications";
+import { useAuth } from "./AuthContext";
 
 interface NotificationContextValue {
   notifications: AppNotification[];
@@ -11,15 +12,21 @@ interface NotificationContextValue {
 
 const NotificationContext = createContext<NotificationContextValue | null>(null);
 
-function getMockNotifications() {
-  return MOCK_NOTIFICATIONS.map((notification) => ({ ...notification }));
-}
-
 export function NotificationProvider({ children }: { children: ReactNode }) {
-  const [notifications, setNotifications] = useState<AppNotification[]>(getMockNotifications);
+  const { user } = useAuth();
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const unreadCount = notifications.filter((notification) => !notification.isRead).length;
 
+  useEffect(() => {
+    if (!user) {
+      setNotifications([]);
+      return;
+    }
+    void getNotifications().then(setNotifications).catch(() => setNotifications([]));
+  }, [user]);
+
   function markAsRead(id: string) {
+    void markNotificationAsRead(id).catch(() => undefined);
     setNotifications((current) =>
       current.map((notification) =>
         notification.id === id ? { ...notification, isRead: true } : notification,
@@ -28,13 +35,14 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   }
 
   function markAllAsRead() {
+    void markAllNotificationsAsRead().catch(() => undefined);
     setNotifications((current) =>
       current.map((notification) => ({ ...notification, isRead: true })),
     );
   }
 
   function resetNotifications() {
-    setNotifications(getMockNotifications());
+    void resetNotificationsApi().then(setNotifications).catch(() => undefined);
   }
 
   const value = useMemo(

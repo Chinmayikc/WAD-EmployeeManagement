@@ -10,7 +10,7 @@ import {
   getEmployees,
   updateEmployee,
   type EmployeeInput,
-} from "../api/mock/employees";
+} from "../api/employees";
 
 const employeeKeys = {
   all: ["employees"] as const,

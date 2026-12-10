@@ -9,7 +9,7 @@ import { EmployeeStatusBadge } from "../components/EmployeeStatusBadge";
 import { useCreateEmployee, useDeleteEmployee, useDepartments, useEmployees, useUpdateEmployee } from "../hooks/useEmployees";
 import type { Employee, EmployeeStatus, EmploymentType } from "../types";
 import { EMPLOYEE_STATUSES, EMPLOYMENT_TYPES, ROUTES } from "../utils/constants";
-import type { EmployeeInput } from "../api/mock/employees";
+import type { EmployeeInput } from "../api/employees";
 
 type SortField = "name" | "employeeCode" | "department" | "designation" | "dateOfJoining" | "status";
 type SortDirection = "asc" | "desc";
@@ -359,7 +359,7 @@ export function EmployeesPage() {
       {deleteTarget && (
         <ConfirmDialog
           title="Delete employee?"
-          description={`This will remove ${deleteTarget.firstName} ${deleteTarget.lastName} and their related mock attendance and employment history from this demo.`}
+          description={`This will remove ${deleteTarget.firstName} ${deleteTarget.lastName} and their related attendance and employment history.`}
           confirmLabel="Delete employee"
           isPending={deleteMutation.isPending}
           onCancel={() => setDeleteTarget(null)}

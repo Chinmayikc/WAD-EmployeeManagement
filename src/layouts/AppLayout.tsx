@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Bell, BriefcaseBusiness, Building2, CalendarCheck2, CheckCheck, ChevronDown, ChevronLeft, Clock, FileClock, LayoutDashboard, LogOut, Menu, Monitor, Moon, Settings, Sun, UserPlus, UserRound, Users, X } from "lucide-react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
-import type { NotificationIcon } from "../api/mock/notifications";
+import type { NotificationIcon } from "../api/notifications";
 import { useAuth } from "../context/AuthContext";
 import { useNotifications } from "../context/NotificationContext";
 import { useTheme, type ThemeMode } from "../context/ThemeContext";

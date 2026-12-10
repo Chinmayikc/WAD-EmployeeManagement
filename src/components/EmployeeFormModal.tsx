@@ -6,7 +6,7 @@ import { format } from "date-fns";
 import { z } from "zod";
 import type { Department, Employee } from "../types";
 import { EMPLOYEE_STATUSES, EMPLOYMENT_TYPES, GENDER_OPTIONS } from "../utils/constants";
-import type { EmployeeInput } from "../api/mock/employees";
+import type { EmployeeInput } from "../api/employees";
 
 const employeeSchema = z.object({
   firstName: z.string().trim().min(1, "First name is required."),

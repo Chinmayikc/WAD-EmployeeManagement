@@ -8,3 +8,18 @@ export const apiClient = axios.create({
     "Content-Type": "application/json",
   },
 });
+
+apiClient.interceptors.request.use((config) => {
+  const token = window.localStorage.getItem("orbit_people_token");
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
+
+apiClient.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const message = error.response?.data?.error?.message;
+    if (message) error.message = message;
+    return Promise.reject(error);
+  },
+);

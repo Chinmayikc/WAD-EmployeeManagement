@@ -17,7 +17,7 @@ import {
 } from "../hooks/useEmployees";
 import type { AttendanceStatus, EmploymentRecordType } from "../types";
 import { ATTENDANCE_STATUSES, EMPLOYMENT_RECORD_TYPES, ROUTES } from "../utils/constants";
-import type { EmployeeInput } from "../api/mock/employees";
+import type { EmployeeInput } from "../api/employees";
 
 type ProfileTab = "overview" | "attendance" | "history";
 interface ProfileToast {
@@ -307,7 +307,7 @@ export function EmployeeProfilePage() {
       {deleteOpen && (
         <ConfirmDialog
           title="Delete employee?"
-          description={`This will remove ${employee.firstName} ${employee.lastName} and their related mock attendance and employment history from this demo.`}
+          description={`This will remove ${employee.firstName} ${employee.lastName} and their related attendance and employment history.`}
           confirmLabel="Delete employee"
           isPending={deleteMutation.isPending}
           onCancel={() => setDeleteOpen(false)}
