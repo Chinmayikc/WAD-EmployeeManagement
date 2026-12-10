@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { format, parseISO } from "date-fns";
-import { ArrowLeft, BriefcaseBusiness, CalendarDays, Mail, MapPin, Pencil, Phone, Trash2 } from "lucide-react";
+import { ArrowLeft, BriefcaseBusiness, CalendarDays, Mail, MapPin, Pencil, Phone, Plus, Trash2 } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { EmployeeAvatar } from "../components/EmployeeAvatar";
@@ -13,11 +13,12 @@ import {
   useEmployeeAttendance,
   useEmployeeEmploymentHistory,
   useEmployees,
+  useSaveEmployeeAttendance,
   useUpdateEmployee,
 } from "../hooks/useEmployees";
-import type { AttendanceStatus, EmploymentRecordType } from "../types";
+import type { AttendanceRecord, AttendanceStatus, EmploymentRecordType } from "../types";
+import type { AttendanceInput, EmployeeInput } from "../api/employees";
 import { ATTENDANCE_STATUSES, EMPLOYMENT_RECORD_TYPES, ROUTES } from "../utils/constants";
-import type { EmployeeInput } from "../api/employees";
 
 type ProfileTab = "overview" | "attendance" | "history";
 interface ProfileToast {
@@ -56,11 +57,33 @@ function formatCurrency(value: number) {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(value);
 }
 
+type AttendanceForm = Omit<AttendanceInput, "workHours"> & { workHours: string };
+const blankAttendance: AttendanceForm = {
+  date: format(new Date(), "yyyy-MM-dd"),
+  status: "Present",
+  checkIn: "09:00",
+  checkOut: "17:30",
+  workHours: "8",
+};
+
+function toAttendanceForm(record?: AttendanceRecord): AttendanceForm {
+  return record ? {
+    date: record.date,
+    status: record.status,
+    checkIn: record.checkIn ?? "",
+    checkOut: record.checkOut ?? "",
+    workHours: String(record.workHours),
+  } : { ...blankAttendance, date: format(new Date(), "yyyy-MM-dd") };
+}
+
 export function EmployeeProfilePage() {
   const { employeeId = "" } = useParams();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<ProfileTab>("overview");
   const [formOpen, setFormOpen] = useState(false);
+  const [attendanceFormOpen, setAttendanceFormOpen] = useState(false);
+  const [editingAttendance, setEditingAttendance] = useState<AttendanceRecord | null>(null);
+  const [attendanceForm, setAttendanceForm] = useState<AttendanceForm>(toAttendanceForm());
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [toast, setToast] = useState<ProfileToast | null>(null);
 
@@ -70,6 +93,7 @@ export function EmployeeProfilePage() {
   const { data: attendance = [], isLoading: attendanceLoading, isError: attendanceIsError, error: attendanceError } = useEmployeeAttendance(employeeId);
   const { data: history = [], isLoading: historyLoading, isError: historyIsError, error: historyError } = useEmployeeEmploymentHistory(employeeId);
   const updateMutation = useUpdateEmployee();
+  const saveAttendanceMutation = useSaveEmployeeAttendance();
   const deleteMutation = useDeleteEmployee();
 
   const department = useMemo(
@@ -94,6 +118,32 @@ export function EmployeeProfilePage() {
     await updateMutation.mutateAsync({ id: employeeId, input });
     setFormOpen(false);
     setToast({ tone: "success", text: "Employee profile updated." });
+  }
+
+  function openAttendanceForm(record?: AttendanceRecord) {
+    setEditingAttendance(record ?? null);
+    setAttendanceForm(toAttendanceForm(record));
+    setAttendanceFormOpen(true);
+  }
+
+  async function saveAttendance(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    try {
+      await saveAttendanceMutation.mutateAsync({
+        id: employeeId,
+        input: {
+          date: attendanceForm.date,
+          status: attendanceForm.status,
+          checkIn: attendanceForm.checkIn || null,
+          checkOut: attendanceForm.checkOut || null,
+          workHours: Number(attendanceForm.workHours || 0),
+        },
+      });
+      setAttendanceFormOpen(false);
+      setToast({ tone: "success", text: editingAttendance ? "Attendance updated." : "Attendance recorded." });
+    } catch (attendanceError) {
+      setToast({ tone: "error", text: attendanceError instanceof Error ? attendanceError.message : "Unable to save attendance." });
+    }
   }
 
   async function confirmDelete() {
@@ -203,6 +253,15 @@ export function EmployeeProfilePage() {
 
         {activeTab === "attendance" && (
           <section className="overflow-hidden rounded-md border border-line bg-surface">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
+              <div>
+                <h2 className="font-display text-xl text-ink">Attendance records</h2>
+                <p className="mt-1 text-xs text-muted">Record or correct attendance for this employee.</p>
+              </div>
+              <button type="button" onClick={() => openAttendanceForm()} className="flex items-center gap-2 rounded-md bg-accent px-3 py-2 text-xs font-medium text-on-accent hover:opacity-90">
+                <Plus size={14} /> Record attendance
+              </button>
+            </div>
             <div className="grid grid-cols-2 divide-x divide-line border-b border-line sm:grid-cols-4">
               {[
                 { label: "Present", value: attendanceSummary.present, tone: "text-positive" },
@@ -234,6 +293,7 @@ export function EmployeeProfilePage() {
                       <th className="px-4 py-3 text-[10px] font-semibold uppercase tracking-wide text-muted">Check out</th>
                       <th className="px-4 py-3 text-[10px] font-semibold uppercase tracking-wide text-muted">Hours</th>
                       <th className="px-4 py-3 text-[10px] font-semibold uppercase tracking-wide text-muted">Status</th>
+                      <th className="px-4 py-3 text-[10px] font-semibold uppercase tracking-wide text-muted">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line">
@@ -244,6 +304,7 @@ export function EmployeeProfilePage() {
                         <td className="px-4 py-3 font-mono text-[11px] text-muted">{record.checkOut ?? "—"}</td>
                         <td className="px-4 py-3 font-mono text-[11px] text-muted">{record.workHours || "—"}</td>
                         <td className="px-4 py-3"><span className={`rounded-md px-2 py-1 text-[10px] font-medium ${attendanceStyles[record.status]}`}>{record.status}</span></td>
+                        <td className="px-4 py-3"><button type="button" onClick={() => openAttendanceForm(record)} className="inline-flex items-center gap-1 rounded-md border border-line px-2 py-1 text-[10px] font-medium text-ink hover:bg-paper"><Pencil size={12} /> Edit</button></td>
                       </tr>
                     ))}
                   </tbody>
@@ -303,6 +364,31 @@ export function EmployeeProfilePage() {
           onClose={() => setFormOpen(false)}
           onSave={saveEmployee}
         />
+      )}
+      {attendanceFormOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay px-5 py-8">
+          <form onSubmit={saveAttendance} className="w-full max-w-lg rounded-md border border-line bg-surface p-6">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="eyebrow">Attendance</p>
+                <h2 className="mt-2 font-display text-2xl text-ink">{editingAttendance ? "Edit attendance" : "Record attendance"}</h2>
+                <p className="mt-1 text-xs text-muted">{employee.firstName} {employee.lastName} · {employee.employeeCode}</p>
+              </div>
+              <button type="button" onClick={() => setAttendanceFormOpen(false)} className="text-sm text-muted hover:text-ink">Close</button>
+            </div>
+            <div className="mt-6 grid gap-4 sm:grid-cols-2">
+              <label className="text-xs font-medium text-ink">Date<input required type="date" value={attendanceForm.date} disabled={Boolean(editingAttendance)} onChange={(event) => setAttendanceForm({ ...attendanceForm, date: event.target.value })} className="mt-1.5 w-full rounded-md border border-line bg-surface px-3 py-2.5 text-sm text-ink disabled:opacity-60" /></label>
+              <label className="text-xs font-medium text-ink">Status<select required value={attendanceForm.status} onChange={(event) => setAttendanceForm({ ...attendanceForm, status: event.target.value as AttendanceStatus })} className="mt-1.5 w-full rounded-md border border-line bg-surface px-3 py-2.5 text-sm text-ink">{ATTENDANCE_STATUSES.map((status) => <option key={status}>{status}</option>)}</select></label>
+              <label className="text-xs font-medium text-ink">Check in<input type="time" value={attendanceForm.checkIn ?? ""} onChange={(event) => setAttendanceForm({ ...attendanceForm, checkIn: event.target.value })} className="mt-1.5 w-full rounded-md border border-line bg-surface px-3 py-2.5 text-sm text-ink" /></label>
+              <label className="text-xs font-medium text-ink">Check out<input type="time" value={attendanceForm.checkOut ?? ""} onChange={(event) => setAttendanceForm({ ...attendanceForm, checkOut: event.target.value })} className="mt-1.5 w-full rounded-md border border-line bg-surface px-3 py-2.5 text-sm text-ink" /></label>
+              <label className="text-xs font-medium text-ink sm:col-span-2">Work hours<input required min="0" max="24" step="0.5" type="number" value={attendanceForm.workHours} onChange={(event) => setAttendanceForm({ ...attendanceForm, workHours: event.target.value })} className="mt-1.5 w-full rounded-md border border-line bg-surface px-3 py-2.5 text-sm text-ink" /></label>
+            </div>
+            <div className="mt-6 flex justify-end gap-2">
+              <button type="button" onClick={() => setAttendanceFormOpen(false)} className="rounded-md border border-line px-4 py-2 text-sm text-ink">Cancel</button>
+              <button type="submit" disabled={saveAttendanceMutation.isPending} className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-on-accent disabled:opacity-60">{saveAttendanceMutation.isPending ? "Saving…" : editingAttendance ? "Save changes" : "Record attendance"}</button>
+            </div>
+          </form>
+        </div>
       )}
       {deleteOpen && (
         <ConfirmDialog

@@ -8,6 +8,8 @@ export async function getEmployee(id: string) { return (await apiClient.get<Empl
 export async function getDepartments() { return (await apiClient.get<Department[]>("/departments")).data; }
 export async function getEmployeeAttendance(id: string) { return (await apiClient.get<AttendanceRecord[]>(`/employees/${id}/attendance`)).data; }
 export async function getAttendanceForDate(date: string) { return (await apiClient.get<AttendanceRecord[]>("/attendance", { params: { date } })).data; }
+export type AttendanceInput = Pick<AttendanceRecord, "date" | "checkIn" | "checkOut" | "status" | "workHours">;
+export async function saveEmployeeAttendance(id: string, input: AttendanceInput) { return (await apiClient.post<AttendanceRecord>(`/employees/${id}/attendance`, input)).data; }
 export async function getEmployeeEmploymentHistory(id: string) { return (await apiClient.get<EmploymentRecord[]>(`/employees/${id}/employment-history`)).data; }
 export async function getEmploymentRecords() { return (await apiClient.get<EmploymentRecord[]>("/employment-records")).data; }
 export async function createDepartment(input: Pick<Department, "name" | "code" | "description" | "headEmployeeId">) { return (await apiClient.post<Department>("/departments", input)).data; }

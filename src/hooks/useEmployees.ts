@@ -8,8 +8,10 @@ import {
   getEmployeeAttendance,
   getEmployeeEmploymentHistory,
   getEmployees,
+  saveEmployeeAttendance,
   updateEmployee,
   type EmployeeInput,
+  type AttendanceInput,
 } from "../api/employees";
 
 const employeeKeys = {
@@ -49,6 +51,19 @@ export function useAttendanceForDate(date: string) {
   return useQuery({
     queryKey: employeeKeys.attendanceDate(date),
     queryFn: () => getAttendanceForDate(date),
+  });
+}
+
+export function useSaveEmployeeAttendance() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: AttendanceInput }) => saveEmployeeAttendance(id, input),
+    onSuccess: async (record) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: employeeKeys.attendance(record.employeeId) }),
+        queryClient.invalidateQueries({ queryKey: ["attendance"] }),
+      ]);
+    },
   });
 }
 
