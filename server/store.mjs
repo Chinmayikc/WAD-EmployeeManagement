@@ -1,8 +1,10 @@
+import "dotenv/config";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { randomBytes, scryptSync } from "node:crypto";
 
 const DATA_FILE = process.env.EMPLOYEE_DATA_FILE ?? join(process.cwd(), "server", "data.json");
+const hasSupabaseConfig = Boolean(process.env.SUPABASE_URL && (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY));
 
 const departments = [
   ["Engineering", "ENG", "Product engineering and quality"],
@@ -150,17 +152,25 @@ function ensureDataDirectory() {
   mkdirSync(dirname(DATA_FILE), { recursive: true });
 }
 
-export function loadStore() {
+export async function loadStore() {
+  if (hasSupabaseConfig) {
+    const { loadSupabaseStore } = await import("./supabaseStore.mjs");
+    return loadSupabaseStore(seedStore);
+  }
   ensureDataDirectory();
   if (!existsSync(DATA_FILE)) {
     const initial = seedStore();
-    persistStore(initial);
+    await persistStore(initial);
     return initial;
   }
   return JSON.parse(readFileSync(DATA_FILE, "utf8"));
 }
 
-export function persistStore(store) {
+export async function persistStore(store) {
+  if (hasSupabaseConfig) {
+    const { persistSupabaseStore } = await import("./supabaseStore.mjs");
+    return persistSupabaseStore(store);
+  }
   ensureDataDirectory();
   const temporaryFile = `${DATA_FILE}.tmp`;
   writeFileSync(temporaryFile, JSON.stringify(store, null, 2));
@@ -180,4 +190,4 @@ export function nextId(prefix, rows) {
   return `${prefix}-${String(max + 1).padStart(3, "0")}`;
 }
 
-export { DATA_FILE, employeeStatuses, attendanceStatuses, genders, employmentTypes };
+export { DATA_FILE, employeeStatuses, attendanceStatuses, genders, employmentTypes, hasSupabaseConfig, seedStore };
