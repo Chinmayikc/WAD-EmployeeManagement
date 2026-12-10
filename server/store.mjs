@@ -5,6 +5,7 @@ import { randomBytes, scryptSync } from "node:crypto";
 
 const DATA_FILE = process.env.EMPLOYEE_DATA_FILE ?? join(process.cwd(), "server", "data.json");
 const hasSupabaseConfig = Boolean(process.env.SUPABASE_URL && (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY));
+const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
 
 const departments = [
   ["Engineering", "ENG", "Product engineering and quality"],
@@ -157,6 +158,9 @@ export async function loadStore() {
     const { loadSupabaseStore } = await import("./supabaseStore.mjs");
     return loadSupabaseStore(seedStore);
   }
+  // Vercel functions have an ephemeral, read-only filesystem. Keep the demo
+  // fallback available without attempting to create server/data.json there.
+  if (isServerless) return seedStore();
   ensureDataDirectory();
   if (!existsSync(DATA_FILE)) {
     const initial = seedStore();
@@ -171,6 +175,7 @@ export async function persistStore(store) {
     const { persistSupabaseStore } = await import("./supabaseStore.mjs");
     return persistSupabaseStore(store);
   }
+  if (isServerless) return;
   ensureDataDirectory();
   const temporaryFile = `${DATA_FILE}.tmp`;
   writeFileSync(temporaryFile, JSON.stringify(store, null, 2));
