@@ -24,6 +24,8 @@ Start Vite in another terminal:
 npm run dev
 ```
 
+The included `vercel.json` deploys the Vite frontend and exposes the Node API through `/api`. Add `SUPABASE_URL` and `SUPABASE_SECRET_KEY` to the Vercel project environment before production deployment.
+
 The Vite dev server proxies `/api` to `http://localhost:4000`. The seeded account is `admin@orbitpeople.com` / `demo123`.
 
 ## Backend resources

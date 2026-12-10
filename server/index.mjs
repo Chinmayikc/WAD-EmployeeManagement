@@ -1,5 +1,6 @@
 import { createServer } from "node:http";
 import { randomBytes } from "node:crypto";
+import { pathToFileURL } from "node:url";
 import { attendanceStatuses, employeeStatuses, employmentTypes, genders, hasSupabaseConfig, loadStore, nextId, persistStore, publicUser, verifyPassword } from "./store.mjs";
 
 const PORT = Number(process.env.PORT ?? 4000);
@@ -154,8 +155,12 @@ async function route(request, response) {
   return send(response, 404, fail(404, "Route not found."));
 }
 
+export { route };
+
 const server = createServer((request, response) => {
   route(request, response).catch((error) => { console.error(error); send(response, error.status ?? 500, fail(error.status ?? 500, error.status ? error.message : "Unexpected server error.")); });
 });
 
-server.listen(PORT, () => console.log(`Employee management API listening on http://localhost:${PORT} (${hasSupabaseConfig ? "Supabase persistence" : "local file persistence"})`));
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  server.listen(PORT, () => console.log(`Employee management API listening on http://localhost:${PORT} (${hasSupabaseConfig ? "Supabase persistence" : "local file persistence"})`));
+}
