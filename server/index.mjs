@@ -1,10 +1,14 @@
 import { createServer } from "node:http";
-import { randomBytes } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { attendanceStatuses, employeeStatuses, employmentTypes, genders, hasSupabaseConfig, loadStore, nextId, persistStore, publicUser, verifyPassword } from "./store.mjs";
 
 const PORT = Number(process.env.PORT ?? 4000);
 const sessions = new Map();
+const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+const sessionSecret = process.env.AUTH_SESSION_SECRET ?? (isServerless ? "" : "orbit-people-local-session-secret");
+const sessionLifetimeMs = 8 * 60 * 60 * 1000;
+if (!sessionSecret) throw new Error("AUTH_SESSION_SECRET must be configured for serverless deployments.");
 let store = await loadStore();
 
 const allowedMethods = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
@@ -34,8 +38,30 @@ function bearer(request) {
   return value.startsWith("Bearer ") ? value.slice(7) : "";
 }
 
+function encodeSession(payload) {
+  const encoded = Buffer.from(JSON.stringify(payload)).toString("base64url");
+  const signature = createHmac("sha256", sessionSecret).update(encoded).digest("base64url");
+  return `${encoded}.${signature}`;
+}
+
+function decodeSession(token) {
+  const [encoded, signature] = token.split(".");
+  if (!encoded || !signature) return null;
+  const expected = createHmac("sha256", sessionSecret).update(encoded).digest("base64url");
+  const actualBuffer = Buffer.from(signature);
+  const expectedBuffer = Buffer.from(expected);
+  if (actualBuffer.length !== expectedBuffer.length || !timingSafeEqual(actualBuffer, expectedBuffer)) return null;
+  try {
+    const payload = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
+    return payload.expiresAt > Date.now() && typeof payload.userId === "string" ? payload : null;
+  } catch {
+    return null;
+  }
+}
+
 function authenticate(request) {
-  const userId = sessions.get(bearer(request));
+  const token = bearer(request);
+  const userId = sessions.get(token) ?? decodeSession(token)?.userId;
   return userId ? store.users.find((user) => user.id === userId) : null;
 }
 
@@ -82,7 +108,7 @@ async function route(request, response) {
     const body = await readJson(request);
     const user = store.users.find((item) => item.email.toLowerCase() === String(body.email ?? "").trim().toLowerCase());
     if (!user || !verifyPassword(String(body.password ?? ""), user.passwordHash)) return send(response, 401, fail(401, "The email or password is incorrect."));
-    const token = randomBytes(32).toString("hex");
+    const token = encodeSession({ userId: user.id, issuedAt: Date.now(), expiresAt: Date.now() + sessionLifetimeMs });
     sessions.set(token, user.id);
     return send(response, 200, { user: publicUser(user), token });
   }
