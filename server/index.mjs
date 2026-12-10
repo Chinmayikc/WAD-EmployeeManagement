@@ -73,7 +73,8 @@ function employeeHistory(id) { return store.employmentHistory.filter((record) =>
 
 async function route(request, response) {
   const url = new URL(request.url, `http://${request.headers.host ?? "localhost"}`);
-  const path = url.pathname.replace(/\/$/, "") || "/";
+  const rewrittenPath = url.searchParams.get("__path");
+  const path = (rewrittenPath ? `/api/${rewrittenPath.replace(/^\/+/, "")}` : url.pathname).replace(/\/$/, "") || "/";
   if (request.method === "OPTIONS") return send(response, 204);
   if (path === "/api/health" && request.method === "GET") return send(response, 200, { status: "ok", service: "employee-management-api" });
 
